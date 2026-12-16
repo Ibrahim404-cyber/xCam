@@ -66,11 +66,10 @@ public class Camera2Hook {
     }
 
     /**
-     * Camera apps render ImageReader frames with their own rotation derived from
-     * {@code CameraCharacteristics.SENSOR_ORIENTATION} (typically 90 on the back camera).
-     * xCam injects already-upright frames, so that extra rotation is what made an
-     * otherwise straight video appear rotated. Force the value to 0 while a media is
-     * selected, so the target app renders the injected frames as-is.
+     * Camera apps rotate ImageReader frames by the camera's SENSOR_ORIENTATION
+     * (typically 90 back / 270 front). xCam observes that value so it can pre-rotate
+     * the injected frames by the inverse, which cancels the app's rotation and keeps
+     * the video upright and full-screen.
      */
     private void hookSensorOrientation(XposedModuleInterface.PackageReadyParam param) {
         try {
@@ -88,19 +87,18 @@ public class Camera2Hook {
 
             final Method target = getMethod;
             module.hook(target).intercept(chain -> {
-                if (module.getMediaPath() != null) {
-                    Object key = chain.getArgs().get(0);
-                    if (key instanceof CameraCharacteristics.Key<?>) {
-                        String keyName = ((CameraCharacteristics.Key<?>) key).getName();
-                        if ("android.sensor.orientation".equals(keyName)) {
-                            module.logHook("[+] Sensor orientation neutralized (returned 0)");
-                            return 0;
-                        }
+                Object result = chain.proceed();
+                Object key = chain.getArgs().get(0);
+                if (result instanceof Integer && key instanceof CameraCharacteristics.Key<?>) {
+                    String keyName = ((CameraCharacteristics.Key<?>) key).getName();
+                    if ("android.sensor.orientation".equals(keyName)) {
+                        module.setSensorOrientation((Integer) result);
+                        module.logHook("[+] Sensor orientation observed: " + result);
                     }
                 }
-                return chain.proceed();
+                return result;
             });
-            module.logHook("[+] Hooked: CameraCharacteristics#get (sensor orientation neutralization)");
+            module.logHook("[+] Hooked: CameraCharacteristics#get (sensor orientation observed)");
         } catch (Throwable t) {
             module.logHook("[!] Sensor orientation hook failed: " + t.getMessage());
         }

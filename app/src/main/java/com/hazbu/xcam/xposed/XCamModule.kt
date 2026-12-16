@@ -42,6 +42,10 @@ class XCamModule : XposedModule() {
 
     @Volatile
     private var webRtcSurfaceTexture: SurfaceTexture? = null
+
+    @Volatile
+    var sensorOrientation = 0
+        private set
     
     private val captureManager = CaptureManager(
         contextProvider = { mContext },
@@ -60,6 +64,7 @@ class XCamModule : XposedModule() {
     fun isIgnoringHooks(): Boolean = ignoreHooks.get() ?: false
     fun setIgnoringHooks(ignore: Boolean) { ignoreHooks.set(ignore) }
     fun setPreviewSurfaceTexture(st: SurfaceTexture?) { webRtcSurfaceTexture = st }
+    fun setSensorOrientation(v: Int) { sensorOrientation = v }
 
     val context: Context? get() = mContext
     val mediaPath: String? get() = settings.mediaPath
@@ -124,7 +129,8 @@ class XCamModule : XposedModule() {
             val decoder = getOrCreateYuvDecoder(ctx, path)
             val frame = decoder.latestFrame
             if (frame != null) {
-                val transformed = yuvProcessor.transformFrame(frame, settings.rotationAngle, settings.isMirrored)
+                val sensorComp = (360 - sensorOrientation) % 360
+                val transformed = yuvProcessor.transformFrame(frame, settings.rotationAngle, settings.isMirrored, sensorComp)
                 yuvProcessor.injectYuvFrame(image, transformed)
                 return
             }
@@ -142,7 +148,8 @@ class XCamModule : XposedModule() {
             val decoder = getOrCreateYuvDecoder(ctx, path)
             val frame = decoder.latestFrame
             if (frame != null) {
-                val transformed = yuvProcessor.transformFrame(frame, settings.rotationAngle, settings.isMirrored)
+                val sensorComp = (360 - sensorOrientation) % 360
+                val transformed = yuvProcessor.transformFrame(frame, settings.rotationAngle, settings.isMirrored, sensorComp)
                 return yuvProcessor.frameToNv21(transformed, width, height)
             }
         }

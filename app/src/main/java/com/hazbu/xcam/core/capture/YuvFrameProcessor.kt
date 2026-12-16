@@ -289,11 +289,13 @@ class YuvFrameProcessor {
     fun transformFrame(
         frame: MediaCodecYuvDecoder.YuvFrame,
         rotation: Int,
-        mirrored: Boolean
+        mirrored: Boolean,
+        sensorRotation: Int = 0
     ): MediaCodecYuvDecoder.YuvFrame {
         var out = frame
         if (mirrored) out = mirrorPlanes(out)
         out = rotatePlanes(out, rotation)
+        if (sensorRotation != 0) out = rotatePlanes(out, sensorRotation)
         return out
     }
 
