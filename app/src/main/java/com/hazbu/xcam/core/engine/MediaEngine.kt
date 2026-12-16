@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Surface
 import androidx.core.net.toUri
+import androidx.media3.common.C
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -138,6 +139,9 @@ class MediaEngine(private val logAction: (String) -> Unit) {
                 
                 exoPlayer.setMediaItem(mediaItem)
                 exoPlayer.setVideoSurface(surface)
+                // Fill the target camera surface edge-to-edge (crop to cover) instead of
+                // the default letterboxed "fit", so the injected video covers the full preview.
+                exoPlayer.setVideoScalingMode(C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
                 exoPlayer.repeatMode = Player.REPEAT_MODE_ONE
 
                 exoPlayer.addListener(object : Player.Listener {
