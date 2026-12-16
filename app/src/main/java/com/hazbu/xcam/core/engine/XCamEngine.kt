@@ -17,6 +17,7 @@ class XCamEngine(
     private val surfaceManager: SurfaceManager,
     private val mediaEngine: MediaEngine,
     private val surfaceProvider: SurfaceProvider,
+    private val surfaceTextureProvider: () -> SurfaceTexture?,
     private val logAction: (String) -> Unit,
 ) {
     private val uiHandler = Handler(Looper.getMainLooper())
@@ -60,7 +61,7 @@ class XCamEngine(
         val settings = settingsProvider()
 
         logPipe("Legacy Hook: Injecting to SurfaceTexture")
-        mediaEngine.play(context, path, surface, "Legacy", settings.isMirrored, settings.rotationAngle)
+        mediaEngine.play(context, path, surface, "Legacy", settings.isMirrored, settings.rotationAngle, texture = st)
     }
 
     fun handleModernPreview(surface: Surface) {
@@ -97,7 +98,7 @@ class XCamEngine(
             
             lastInjectedGen = currentGen
             lastInjectedSurfaceId = id
-            mediaEngine.play(context, path, surface, "Engine", settings.isMirrored, settings.rotationAngle)
+            mediaEngine.play(context, path, surface, "Engine", settings.isMirrored, settings.rotationAngle, texture = surfaceTextureProvider())
         }
     }
 

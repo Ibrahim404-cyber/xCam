@@ -39,6 +39,9 @@ class XCamModule : XposedModule() {
     private val surfaceProvider = SurfaceProvider { printLog(it) }
     private val mediaEngine = MediaEngine { printLog(it) }
     private val yuvProcessor = YuvFrameProcessor()
+
+    @Volatile
+    private var webRtcSurfaceTexture: SurfaceTexture? = null
     
     private val captureManager = CaptureManager(
         contextProvider = { mContext },
@@ -51,10 +54,12 @@ class XCamModule : XposedModule() {
         surfaceManager = surfaceManager,
         mediaEngine = mediaEngine,
         surfaceProvider = surfaceProvider,
+        surfaceTextureProvider = { webRtcSurfaceTexture },
     ) { printLog(it) }
 
     fun isIgnoringHooks(): Boolean = ignoreHooks.get() ?: false
     fun setIgnoringHooks(ignore: Boolean) { ignoreHooks.set(ignore) }
+    fun setPreviewSurfaceTexture(st: SurfaceTexture?) { webRtcSurfaceTexture = st }
 
     val context: Context? get() = mContext
     val mediaPath: String? get() = settings.mediaPath

@@ -1,6 +1,7 @@
 package com.hazbu.xcam.core.engine
 
 import android.content.Context
+import android.graphics.SurfaceTexture
 import android.os.Handler
 import android.os.Looper
 import android.view.Surface
@@ -22,6 +23,9 @@ class MediaEngine(private val logAction: (String) -> Unit) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var player: ExoPlayer? = null
+
+    @Volatile
+    private var outTexture: SurfaceTexture? = null
     
     @Volatile
     private var isBusy = false
@@ -97,10 +101,13 @@ class MediaEngine(private val logAction: (String) -> Unit) {
         tag: String,
         isMirrored: Boolean = false,
         rotationAngle: Int = 0,
-        onPrepared: ((ExoPlayer?) -> Unit)? = null
+        onPrepared: ((ExoPlayer?) -> Unit)? = null,
+        texture: SurfaceTexture? = null
     ) {
         mainHandler.post {
             if (isBusy) return@post
+
+            outTexture = texture
             
             isBusy = true
             try {
@@ -154,6 +161,7 @@ class MediaEngine(private val logAction: (String) -> Unit) {
                         if (videoSize.width > 0) {
                             videoWidth = videoSize.width
                             videoHeight = videoSize.height
+                            resizeOutput(videoWidth, videoHeight)
                         }
                     }
 
@@ -166,6 +174,7 @@ class MediaEngine(private val logAction: (String) -> Unit) {
                                 videoWidth = exoPlayer.videoSize.width
                                 videoHeight = exoPlayer.videoSize.height
                             }
+                            resizeOutput(videoWidth, videoHeight)
 
                             try {
                                 exoPlayer.play()
@@ -195,6 +204,17 @@ class MediaEngine(private val logAction: (String) -> Unit) {
                 player = null
                 isPlayingInternal = false
             }
+        }
+    }
+
+    private fun resizeOutput(width: Int, height: Int) {
+        if (width <= 0 || height <= 0) return
+        outTexture?.let {
+            try {
+                // Match the SurfaceTexture buffer to the video so the frame fills it 1:1
+                // (no letterbox) before the app stretches the texture to its preview.
+                it.setDefaultBufferSize(width, height)
+            } catch (_: Throwable) {}
         }
     }
 

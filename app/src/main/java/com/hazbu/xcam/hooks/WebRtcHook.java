@@ -56,6 +56,7 @@ public final class WebRtcHook {
                 try { helperSurface.release(); } catch (Throwable ignored) {}
                 helperSurface = null;
             }
+            module.setPreviewSurfaceTexture(null);
             return chain.proceed();
         });
         module.logHook("[+] Hooked: SurfaceTextureHelper#stopListening");
@@ -66,6 +67,7 @@ public final class WebRtcHook {
             Method getter = helper.getClass().getMethod("getSurfaceTexture");
             Object value = getter.invoke(helper);
             if (!(value instanceof SurfaceTexture)) return;
+            module.setPreviewSurfaceTexture((SurfaceTexture) value);
             if (helperSurface != null) {
                 try { helperSurface.release(); } catch (Throwable ignored) {}
             }
