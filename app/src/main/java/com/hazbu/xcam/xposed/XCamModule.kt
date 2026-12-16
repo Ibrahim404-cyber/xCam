@@ -119,7 +119,8 @@ class XCamModule : XposedModule() {
             val decoder = getOrCreateYuvDecoder(ctx, path)
             val frame = decoder.latestFrame
             if (frame != null) {
-                yuvProcessor.injectYuvFrame(image, frame)
+                val transformed = yuvProcessor.transformFrame(frame, settings.rotationAngle, settings.isMirrored)
+                yuvProcessor.injectYuvFrame(image, transformed)
                 return
             }
         }
@@ -136,7 +137,8 @@ class XCamModule : XposedModule() {
             val decoder = getOrCreateYuvDecoder(ctx, path)
             val frame = decoder.latestFrame
             if (frame != null) {
-                return yuvProcessor.frameToNv21(frame, width, height)
+                val transformed = yuvProcessor.transformFrame(frame, settings.rotationAngle, settings.isMirrored)
+                return yuvProcessor.frameToNv21(transformed, width, height)
             }
         }
 

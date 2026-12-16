@@ -281,6 +281,123 @@ class YuvFrameProcessor {
         return YuvData(width, height, y, u, v)
     }
 
+    /**
+     * Applies the user's rotation + mirror to a decoded YUV frame before it is
+     * resampled/injected. Rotation is in degrees clockwise (0/90/180/270), mirror
+     * is a horizontal flip applied in source space first (matching the capture path).
+     */
+    fun transformFrame(
+        frame: MediaCodecYuvDecoder.YuvFrame,
+        rotation: Int,
+        mirrored: Boolean
+    ): MediaCodecYuvDecoder.YuvFrame {
+        var out = frame
+        if (mirrored) out = mirrorPlanes(out)
+        out = rotatePlanes(out, rotation)
+        return out
+    }
+
+    private fun rotatePlanes(frame: MediaCodecYuvDecoder.YuvFrame, rotation: Int): MediaCodecYuvDecoder.YuvFrame {
+        val rot = ((rotation % 360) + 360) % 360
+        if (rot == 0) return frame
+
+        val w = frame.width
+        val h = frame.height
+        val cw = (w + 1) / 2
+        val ch = (h + 1) / 2
+
+        val swap = rot == 90 || rot == 270
+        val outW = if (swap) h else w
+        val outH = if (swap) w else h
+        val outCw = (outW + 1) / 2
+        val outCh = (outH + 1) / 2
+
+        val y = ByteArray(outW * outH)
+        val u = ByteArray(outCw * outCh)
+        val v = ByteArray(outCw * outCh)
+
+        for (yy in 0 until outH) {
+            val rowBase = yy * outW
+            for (xx in 0 until outW) {
+                val sx: Int
+                val sy: Int
+                when (rot) {
+                    90 -> {
+                        sx = yy
+                        sy = w - 1 - xx
+                    }
+                    180 -> {
+                        sx = w - 1 - xx
+                        sy = h - 1 - yy
+                    }
+                    else -> { // 270
+                        sx = w - 1 - yy
+                        sy = xx
+                    }
+                }
+                y[rowBase + xx] = frame.yPlane[sy * w + sx]
+            }
+        }
+
+        for (yy in 0 until outCh) {
+            val rowBase = yy * outCw
+            for (xx in 0 until outCw) {
+                val sx: Int
+                val sy: Int
+                when (rot) {
+                    90 -> {
+                        sx = yy
+                        sy = cw - 1 - xx
+                    }
+                    180 -> {
+                        sx = cw - 1 - xx
+                        sy = ch - 1 - yy
+                    }
+                    else -> { // 270
+                        sx = ch - 1 - yy
+                        sy = xx
+                    }
+                }
+                val srcIdx = sy * cw + sx
+                u[rowBase + xx] = frame.uPlane[srcIdx]
+                v[rowBase + xx] = frame.vPlane[srcIdx]
+            }
+        }
+
+        return MediaCodecYuvDecoder.YuvFrame(outW, outH, y, u, v, frame.timestampNs)
+    }
+
+    private fun mirrorPlanes(frame: MediaCodecYuvDecoder.YuvFrame): MediaCodecYuvDecoder.YuvFrame {
+        val w = frame.width
+        val h = frame.height
+        val cw = (w + 1) / 2
+        val ch = (h + 1) / 2
+
+        val y = ByteArray(w * h)
+        val u = ByteArray(cw * ch)
+        val v = ByteArray(cw * ch)
+
+        for (yy in 0 until h) {
+            val srcRow = yy * w
+            val dstRow = yy * w
+            for (xx in 0 until w) {
+                y[dstRow + xx] = frame.yPlane[srcRow + (w - 1 - xx)]
+            }
+        }
+
+        for (yy in 0 until ch) {
+            val srcRow = yy * cw
+            val dstRow = yy * cw
+            for (xx in 0 until cw) {
+                val srcIdx = srcRow + (cw - 1 - xx)
+                u[dstRow + xx] = frame.uPlane[srcIdx]
+                v[dstRow + xx] = frame.vPlane[srcIdx]
+            }
+        }
+
+        return MediaCodecYuvDecoder.YuvFrame(w, h, y, u, v, frame.timestampNs)
+    }
+
     private fun writePlane(plane: Image.Plane, values: ByteArray, width: Int, height: Int) {
         val buffer = plane.buffer ?: return
         val rowStride = plane.rowStride
