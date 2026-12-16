@@ -7,7 +7,6 @@ import android.media.MediaFormat
 import androidx.core.net.toUri
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentLinkedQueue
-import kotlin.math.min
 
 /**
  * Hardware/framework-based audio decoder that extracts PCM 16-bit audio from the video source,
@@ -25,6 +24,10 @@ class MediaCodecAudioDecoder(
     private val pcmQueue = ConcurrentLinkedQueue<ByteArray>()
     private var currentPcmChunk: ByteArray? = null
     private var currentPcmOffset = 0
+
+    // Resampling state: pending decoded (source-format) PCM samples + fractional read position.
+    private val srcBuf = ArrayList<Short>(65536)
+    private var srcPos = 0.0
 
     @Volatile
     var sampleRate = 44100
@@ -150,25 +153,85 @@ class MediaCodecAudioDecoder(
     }
 
     /**
-     * Reads decoded PCM audio bytes into target buffer.
-     * Returns true if replaced, or false if queue is empty.
+     * Reads decoded PCM audio into the target buffer, converting the decoded
+     * format (sampleRate/channelCount) into the consuming app's AudioRecord format.
+     * Linear resampling + channel up/down-mix. Returns true if data was written.
      */
-    fun readBytes(target: ByteArray, offset: Int, length: Int): Boolean {
-        var written = 0
-        while (written < length) {
-            if (currentPcmChunk == null || currentPcmOffset >= (currentPcmChunk?.size ?: 0)) {
-                currentPcmChunk = pcmQueue.poll()
-                currentPcmOffset = 0
-                if (currentPcmChunk == null) break
+    fun readBytes(
+        target: ByteArray,
+        offset: Int,
+        length: Int,
+        dstRate: Int = sampleRate,
+        dstChannels: Int = channelCount
+    ): Boolean {
+        // Pull all queued decoded chunks into the working source buffer.
+        while (true) {
+            val chunk = pcmQueue.poll() ?: break
+            var i = 0
+            while (i + 1 < chunk.size) {
+                val s = (((chunk[i + 1].toInt() and 0xFF) shl 8) or (chunk[i].toInt() and 0xFF)).toShort()
+                srcBuf.add(s)
+                i += 2
             }
+        }
 
-            val chunk = currentPcmChunk ?: break
-            val available = chunk.size - currentPcmOffset
-            val toCopy = min(length - written, available)
+        val srcCh = if (srcChannels > 0) srcChannels else 2
+        val dstCh = if (dstChannels > 0) dstChannels else 2
+        val srcR = if (srcRate > 0) srcRate else 44100
+        val dstR = if (dstRate > 0) dstRate else srcR
 
-            System.arraycopy(chunk, currentPcmOffset, target, offset + written, toCopy)
-            currentPcmOffset += toCopy
-            written += toCopy
+        val bytesPerFrame = dstCh * 2
+        var written = 0
+
+        while (written < length) {
+            if (length - written < bytesPerFrame) break
+
+            val srcFrames = srcBuf.size / srcCh
+            val fi = srcPos.toInt()
+            if (fi + 1 >= srcFrames) break
+
+            val frac = srcPos - fi
+            val base = fi * srcCh
+            val next = (fi + 1) * srcCh
+
+            for (ch in 0 until dstCh) {
+                val a: Int
+                val b: Int
+                when {
+                    srcCh == 1 -> {
+                        a = srcBuf[base].toInt()
+                        b = srcBuf[next].toInt()
+                    }
+                    srcCh == 2 && dstCh == 1 -> {
+                        a = (srcBuf[base].toInt() + srcBuf[base + 1].toInt()) / 2
+                        b = (srcBuf[next].toInt() + srcBuf[next + 1].toInt()) / 2
+                    }
+                    else -> {
+                        a = srcBuf[base + ch].toInt()
+                        b = srcBuf[next + ch].toInt()
+                    }
+                }
+
+                val v = (a + ((b - a) * frac)).toInt().toShort()
+                val idx = offset + written
+                target[idx] = (v.toInt() and 0xFF).toByte()
+                target[idx + 1] = ((v.toInt() shr 8) and 0xFF).toByte()
+                written += 2
+            }
+            srcPos += srcR.toDouble() / dstR
+        }
+
+        // Trim fully-consumed source frames so the buffer stays bounded.
+        val consumed = srcPos.toInt()
+        if (consumed > 0) {
+            val toRemove = consumed * srcCh
+            if (toRemove < srcBuf.size) {
+                srcBuf.subList(0, toRemove).clear()
+                srcPos -= consumed
+            } else {
+                srcBuf.clear()
+                srcPos = 0.0
+            }
         }
 
         if (written > 0) {
@@ -183,10 +246,16 @@ class MediaCodecAudioDecoder(
     /**
      * Reads decoded PCM audio as 16-bit shorts into target buffer.
      */
-    fun readShorts(target: ShortArray, offset: Int, length: Int): Boolean {
+    fun readShorts(
+        target: ShortArray,
+        offset: Int,
+        length: Int,
+        dstRate: Int = sampleRate,
+        dstChannels: Int = channelCount
+    ): Boolean {
         val byteLen = length * 2
         val tempBytes = ByteArray(byteLen)
-        if (!readBytes(tempBytes, 0, byteLen)) return false
+        if (!readBytes(tempBytes, 0, byteLen, dstRate, dstChannels)) return false
 
         for (i in 0 until length) {
             val low = tempBytes[i * 2].toInt() and 0xFF
@@ -199,9 +268,14 @@ class MediaCodecAudioDecoder(
     /**
      * Reads decoded PCM audio directly into ByteBuffer.
      */
-    fun readByteBuffer(target: ByteBuffer, length: Int): Boolean {
+    fun readByteBuffer(
+        target: ByteBuffer,
+        length: Int,
+        dstRate: Int = sampleRate,
+        dstChannels: Int = channelCount
+    ): Boolean {
         val tempBytes = ByteArray(length)
-        if (!readBytes(tempBytes, 0, length)) return false
+        if (!readBytes(tempBytes, 0, length, dstRate, dstChannels)) return false
         val currentPos = target.position()
         target.put(tempBytes, 0, length.coerceAtMost(target.remaining()))
         target.position(currentPos)

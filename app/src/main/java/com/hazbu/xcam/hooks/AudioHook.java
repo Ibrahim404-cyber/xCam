@@ -79,7 +79,8 @@ public class AudioHook {
                             List<Object> args = chain.getArgs();
                             byte[] buffer = (byte[]) args.get(0);
                             int offset = (int) args.get(1);
-                            module.injectAudioBytes(buffer, offset, bytesRead);
+                            AudioRecord rec = (AudioRecord) chain.getThisObject();
+                            module.injectAudioBytes(buffer, offset, bytesRead, rec.getSampleRate(), rec.getChannelCount());
                         }
                         return result;
                     });
@@ -94,7 +95,8 @@ public class AudioHook {
                             List<Object> args = chain.getArgs();
                             short[] buffer = (short[]) args.get(0);
                             int offset = (int) args.get(1);
-                            module.injectAudioShorts(buffer, offset, shortsRead);
+                            AudioRecord rec = (AudioRecord) chain.getThisObject();
+                            module.injectAudioShorts(buffer, offset, shortsRead, rec.getSampleRate(), rec.getChannelCount());
                         }
                         return result;
                     });
@@ -108,7 +110,8 @@ public class AudioHook {
                             int bytesRead = (Integer) result;
                             List<Object> args = chain.getArgs();
                             ByteBuffer buffer = (ByteBuffer) args.get(0);
-                            module.injectAudioByteBuffer(buffer, bytesRead);
+                            AudioRecord rec = (AudioRecord) chain.getThisObject();
+                            module.injectAudioByteBuffer(buffer, bytesRead, rec.getSampleRate(), rec.getChannelCount());
                         }
                         return result;
                     });

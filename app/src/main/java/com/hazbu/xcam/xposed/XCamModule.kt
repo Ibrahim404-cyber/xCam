@@ -170,22 +170,22 @@ class XCamModule : XposedModule() {
     fun handleModernPreview(s: Surface) = engine.handleModernPreview(s)
     fun getDummySurface() = engine.getDummySurface()
 
-    fun injectAudioBytes(buffer: ByteArray, offset: Int, length: Int) {
+    fun injectAudioBytes(buffer: ByteArray, offset: Int, length: Int, sampleRate: Int, channelCount: Int) {
         val path = settings.mediaPath ?: return
         val ctx = mContext ?: return
-        getOrCreateAudioDecoder(ctx, path).readBytes(buffer, offset, length)
+        getOrCreateAudioDecoder(ctx, path).readBytes(buffer, offset, length, sampleRate, channelCount)
     }
 
-    fun injectAudioShorts(buffer: ShortArray, offset: Int, length: Int) {
+    fun injectAudioShorts(buffer: ShortArray, offset: Int, length: Int, sampleRate: Int, channelCount: Int) {
         val path = settings.mediaPath ?: return
         val ctx = mContext ?: return
-        getOrCreateAudioDecoder(ctx, path).readShorts(buffer, offset, length)
+        getOrCreateAudioDecoder(ctx, path).readShorts(buffer, offset, length, sampleRate, channelCount)
     }
 
-    fun injectAudioByteBuffer(buffer: java.nio.ByteBuffer, length: Int) {
+    fun injectAudioByteBuffer(buffer: java.nio.ByteBuffer, length: Int, sampleRate: Int, channelCount: Int) {
         val path = settings.mediaPath ?: return
         val ctx = mContext ?: return
-        getOrCreateAudioDecoder(ctx, path).readByteBuffer(buffer, length)
+        getOrCreateAudioDecoder(ctx, path).readByteBuffer(buffer, length, sampleRate, channelCount)
     }
 
     fun getImageReaderCaptureWidth(): Int = injectors.imageReaderHook.activeCaptureWidth
