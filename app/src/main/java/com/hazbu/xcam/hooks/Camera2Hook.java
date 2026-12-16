@@ -2,6 +2,7 @@ package com.hazbu.xcam.hooks;
 
 import android.annotation.SuppressLint;
 import android.hardware.camera2.CameraCaptureSession;
+import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CaptureFailure;
 import android.hardware.camera2.CaptureRequest;
 import android.hardware.camera2.params.OutputConfiguration;
@@ -31,6 +32,7 @@ public class Camera2Hook {
         try {
             module.logHook("[*] Initializing Camera2 API");
             hookDiscovery(param);
+            hookSensorOrientation(param);
             hookModernHijack(param);
             hookSurgicalDiverter(param);
             hookCaptureFailed(param);
@@ -60,6 +62,47 @@ public class Camera2Hook {
             }
         } catch (Throwable t) {
             module.logHook("[!] Discovery hook failed: " + t.getMessage());
+        }
+    }
+
+    /**
+     * Camera apps render ImageReader frames with their own rotation derived from
+     * {@code CameraCharacteristics.SENSOR_ORIENTATION} (typically 90 on the back camera).
+     * xCam injects already-upright frames, so that extra rotation is what made an
+     * otherwise straight video appear rotated. Force the value to 0 while a media is
+     * selected, so the target app renders the injected frames as-is.
+     */
+    private void hookSensorOrientation(XposedModuleInterface.PackageReadyParam param) {
+        try {
+            Method getMethod = null;
+            for (Method m : CameraCharacteristics.class.getDeclaredMethods()) {
+                if (m.getName().equals("get") && m.getParameterTypes().length == 1) {
+                    getMethod = m;
+                    break;
+                }
+            }
+            if (getMethod == null) {
+                module.logHook("[!] Sensor orientation hook skipped: CameraCharacteristics#get not found");
+                return;
+            }
+
+            final Method target = getMethod;
+            module.hook(target).intercept(chain -> {
+                if (module.getMediaPath() != null) {
+                    Object key = chain.getArgs().get(0);
+                    if (key instanceof CameraCharacteristics.Key<?>) {
+                        String keyName = ((CameraCharacteristics.Key<?>) key).getName();
+                        if ("android.sensor.orientation".equals(keyName)) {
+                            module.logHook("[+] Sensor orientation neutralized (returned 0)");
+                            return 0;
+                        }
+                    }
+                }
+                return chain.proceed();
+            });
+            module.logHook("[+] Hooked: CameraCharacteristics#get (sensor orientation neutralization)");
+        } catch (Throwable t) {
+            module.logHook("[!] Sensor orientation hook failed: " + t.getMessage());
         }
     }
 
