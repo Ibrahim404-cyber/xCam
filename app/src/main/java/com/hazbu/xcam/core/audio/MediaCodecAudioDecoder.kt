@@ -175,9 +175,9 @@ class MediaCodecAudioDecoder(
             }
         }
 
-        val srcCh = if (srcChannels > 0) srcChannels else 2
+        val srcCh = if (channelCount > 0) channelCount else 2
         val dstCh = if (dstChannels > 0) dstChannels else 2
-        val srcR = if (srcRate > 0) srcRate else 44100
+        val srcR = if (sampleRate > 0) sampleRate else 44100
         val dstR = if (dstRate > 0) dstRate else srcR
 
         val bytesPerFrame = dstCh * 2
