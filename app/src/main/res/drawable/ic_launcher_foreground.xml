@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- viewfinder bump on top of the body -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M48,32 h12 a4,4 0 0 1 4,4 v4 a4,4 0 0 1 -4,4 h-12 a4,4 0 0 1 -4,-4 v-4 a4,4 0 0 1 4,-4 z" />
+    <!-- camera body -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M36,44 h36 a10,10 0 0 1 10,10 v10 a10,10 0 0 1 -10,10 h-36 a10,10 0 0 1 -10,-10 v-10 a10,10 0 0 1 10,-10 z" />
+    <!-- lens: orange ring, white inner surface -->
+    <path
+        android:fillColor="#F97316"
+        android:pathData="M54,45 a13,13 0 1 0 0,26 a13,13 0 1 0 0,-26 z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,49 a9,9 0 1 0 0,18 a9,9 0 1 0 0,-18 z" />
+    <!-- "x" mark across the lens -->
+    <path
+        android:strokeColor="#F97316"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:pathData="M48.5,52.5 L59.5,63.5" />
+    <path
+        android:strokeColor="#F97316"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:pathData="M59.5,52.5 L48.5,63.5" />
+</vector>
