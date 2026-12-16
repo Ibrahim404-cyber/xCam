@@ -297,7 +297,8 @@ class YuvFrameProcessor {
         return out
     }
 
-    private fun rotatePlanes(frame: MediaCodecYuvDecoder.YuvFrame, rotation: Int): MediaCodecYuvDecoder.YuvFrame {
+    companion object {
+        fun rotatePlanes(frame: MediaCodecYuvDecoder.YuvFrame, rotation: Int): MediaCodecYuvDecoder.YuvFrame {
         val rot = ((rotation % 360) + 360) % 360
         if (rot == 0) return frame
 
@@ -367,7 +368,7 @@ class YuvFrameProcessor {
         return MediaCodecYuvDecoder.YuvFrame(outW, outH, y, u, v, frame.timestampNs)
     }
 
-    private fun mirrorPlanes(frame: MediaCodecYuvDecoder.YuvFrame): MediaCodecYuvDecoder.YuvFrame {
+        fun mirrorPlanes(frame: MediaCodecYuvDecoder.YuvFrame): MediaCodecYuvDecoder.YuvFrame {
         val w = frame.width
         val h = frame.height
         val cw = (w + 1) / 2
@@ -396,6 +397,7 @@ class YuvFrameProcessor {
         }
 
         return MediaCodecYuvDecoder.YuvFrame(w, h, y, u, v, frame.timestampNs)
+    }
     }
 
     private fun writePlane(plane: Image.Plane, values: ByteArray, width: Int, height: Int) {

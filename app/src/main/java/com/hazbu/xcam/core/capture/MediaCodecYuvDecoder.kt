@@ -44,6 +44,10 @@ class MediaCodecYuvDecoder(
     var videoHeight = 0
         private set
 
+    @Volatile
+    var sourceRotation = 0
+        private set
+
     fun start() {
         if (isRunning) return
         isRunning = true
@@ -93,6 +97,10 @@ class MediaCodecYuvDecoder(
             extractor.selectTrack(videoTrackIndex)
             videoWidth = videoFormat.getInteger(MediaFormat.KEY_WIDTH)
             videoHeight = videoFormat.getInteger(MediaFormat.KEY_HEIGHT)
+            sourceRotation = videoFormat.runCatching { getInteger(MediaFormat.KEY_ROTATION) }.getOrNull() ?: 0
+            if (sourceRotation != 0) {
+                logAction("[YUV-DECODER] Source rotation detected: $sourceRotation deg (normalizing to upright)")
+            }
 
             val mime = videoFormat.getString(MediaFormat.KEY_MIME) ?: "video/avc"
             videoFormat.setInteger(
@@ -146,7 +154,10 @@ class MediaCodecYuvDecoder(
                     val image: Image? = codec.getOutputImage(outIndex)
                     if (image != null) {
                         val frame = extractYuvFrame(image)
-                        latestFrame = frame
+                        latestFrame = if (sourceRotation != 0)
+                            YuvFrameProcessor.rotatePlanes(frame, sourceRotation)
+                        else
+                            frame
                         image.close()
                     }
                     codec.releaseOutputBuffer(outIndex, false)
